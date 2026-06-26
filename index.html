@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Task Management System</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+}
+
+body{
+    background:#f4f7fc;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+
+.container{
+    width:350px;
+    background:white;
+    padding:30px;
+    border-radius:10px;
+    box-shadow:0 0 10px rgba(0,0,0,0.2);
+}
+
+h2{
+    text-align:center;
+    margin-bottom:20px;
+    color:#333;
+}
+
+input{
+    width:100%;
+    padding:12px;
+    margin:10px 0;
+    border:1px solid #ccc;
+    border-radius:5px;
+}
+
+button{
+    width:100%;
+    padding:12px;
+    background:#007BFF;
+    color:white;
+    border:none;
+    border-radius:5px;
+    font-size:16px;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#0056b3;
+}
+
+p{
+    text-align:center;
+    margin-top:15px;
+}
+
+a{
+    color:#007BFF;
+    text-decoration:none;
+}
+
+.hidden {
+    display: none;
+}
+
+#tasksSection {
+    margin-top: 20px;
+}
+
+#taskList {
+    list-style: none;
+    padding-left: 0;
+    margin-top: 10px;
+}
+
+#taskList li {
+    background: #f8f9ff;
+    padding: 10px;
+    border-radius: 6px;
+    margin-bottom: 10px;
+    color: #333;
+}
+
+#error{
+    color:red;
+    text-align:center;
+    margin-top:10px;
+}
+</style>
+
+</head>
+<body>
+
+<div class="container">
+
+<h2>Smart Task Management</h2>
+
+<form id="authForm">
+  <input type="text" id="name" placeholder="Enter Name" class="hidden">
+  <input type="email" id="email" placeholder="Enter Email">
+  <input type="password" id="password" placeholder="Enter Password">
+  <button type="submit" id="submitBtn">Login</button>
+  <div id="error"></div>
+  <p id="toggleText">
+    Don't have an account?
+    <a href="#" id="toggleLink">Register</a>
+  </p>
+</form>
+
+<div id="tasksSection" class="hidden">
+  <h3>Your Tasks</h3>
+  <ul id="taskList"></ul>
+</div>
+
+</div>
+
+<script>
+const authForm = document.getElementById('authForm');
+const toggleLink = document.getElementById('toggleLink');
+const toggleText = document.getElementById('toggleText');
+const nameField = document.getElementById('name');
+const submitBtn = document.getElementById('submitBtn');
+const errorDiv = document.getElementById('error');
+const tasksSection = document.getElementById('tasksSection');
+const taskList = document.getElementById('taskList');
+
+let mode = 'login';
+
+function setMode(newMode) {
+  mode = newMode;
+  errorDiv.innerHTML = '';
+  errorDiv.style.color = 'red';
+  if (mode === 'register') {
+    nameField.classList.remove('hidden');
+    submitBtn.textContent = 'Register';
+    toggleText.innerHTML = 'Already have an account? <a href="#" id="toggleLink">Login</a>';
+  } else {
+    nameField.classList.add('hidden');
+    submitBtn.textContent = 'Login';
+    toggleText.innerHTML = 'Don\'t have an account? <a href="#" id="toggleLink">Register</a>';
+  }
+  document.getElementById('toggleLink').addEventListener('click', handleToggle);
+}
+
+function handleToggle(event) {
+  event.preventDefault();
+  setMode(mode === 'login' ? 'register' : 'login');
+}
+
+async function handleAuth(event) {
+  event.preventDefault();
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value.trim();
+  const name = document.getElementById('name').value.trim();
+
+  if (!email || !password || (mode === 'register' && !name)) {
+    errorDiv.textContent = 'Please fill all required fields.';
+    return;
+  }
+
+  const url = mode === 'login' ? '/api/login' : '/api/register';
+  const payload = { email, password, ...(mode === 'register' ? { name } : {}) };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      errorDiv.textContent = result.error || 'Something went wrong.';
+      return;
+    }
+
+    errorDiv.style.color = 'green';
+    errorDiv.textContent = result.message;
+
+    if (mode === 'login') {
+      await loadTasks();
+    } else {
+      setMode('login');
+    }
+  } catch (error) {
+    errorDiv.textContent = 'Unable to connect to server.';
+  }
+}
+
+async function loadTasks() {
+  try {
+    const response = await fetch('/api/tasks');
+    const data = await response.json();
+
+    if (!response.ok) {
+      errorDiv.textContent = data.error || 'Unable to load tasks.';
+      return;
+    }
+
+    taskList.innerHTML = data.tasks
+      .map(task => `<li>${task.title} ${task.completed ? '(done)' : ''}</li>`)
+      .join('');
+
+    tasksSection.classList.remove('hidden');
+  } catch (error) {
+    errorDiv.textContent = 'Unable to load tasks.';
+  }
+}
+
+authForm.addEventListener('submit', handleAuth);
+toggleLink.addEventListener('click', handleToggle);
+setMode('login');
+</script>
+
+</body>
+</html>
